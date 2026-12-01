@@ -294,15 +294,6 @@
             }
 
             const stations = [];
-            const itemNodes = xmlDoc.getElementsByTagName('item');
-            
-            for (let i = 0; i < itemNodes.length; i++) {
-                const node = itemNodes.get(i);
-                if (node.parentNode && node.parentNode.nodeName === 'List' && node.parentNode.parentNode.nodeName !== '#document') {
-                    // Avoid duplicate sub-nodes processing if not root item
-                    continue;
-                }
-            }
 
             // Standardize traversal for Spring Jackson XML format
             const stationElements = xmlDoc.querySelectorAll('List > item, ArrayList > item, Station, List > Station');
