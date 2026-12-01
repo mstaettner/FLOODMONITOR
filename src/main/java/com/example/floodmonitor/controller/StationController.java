@@ -120,10 +120,11 @@ public class StationController {
         return simulationService.getMeasurements(id, fromTime, toTime, limit, warningLevel);
     }
 
-    @Operation(summary = "Aktuelle Warnstufen aller Stationen abrufen", description = "Liefert für jede Station den aktuellsten Messwert und die serverseitig berechnete Warnstufe NORMAL, WARNING, CRITICAL oder UNKNOWN. Optional nach Fluss filtern.")
+    @Operation(summary = "Aktuelle Warnstufen aller Stationen abrufen", description = "Liefert für jede Station den aktuellsten Messwert und die serverseitig berechnete Warnstufe NORMAL, WARNING, CRITICAL oder UNKNOWN. Optional nach Fluss und Warnstufe filtern.")
     @GetMapping(value = "/alerts", produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE})
-    public List<StationAlert> getAlerts(@RequestParam(required = false) String river) {
-        return simulationService.getAlerts(river);
+    public List<StationAlert> getAlerts(@RequestParam(required = false) String river,
+                                      @RequestParam(required = false) WarningLevel warningLevel) {
+        return simulationService.getAlerts(river, warningLevel);
     }
 
     @Operation(summary = "Statistik einer Station abrufen")

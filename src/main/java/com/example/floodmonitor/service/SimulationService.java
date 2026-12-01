@@ -197,19 +197,22 @@ public class SimulationService {
                 averageFlow, totalRainfall, measurements.size(), warningCount, criticalCount);
     }
 
-    public List<StationAlert> getAlerts(String river) {
+    public List<StationAlert> getAlerts(String river, WarningLevel warningLevel) {
         return stationRepository.findAll().stream()
                 .filter(station -> river == null || river.isBlank()
                         || (station.getRiver() != null && station.getRiver().equalsIgnoreCase(river)))
                 .map(station -> {
                     Measurement current = latestMeasurement(station).orElse(null);
                     WarningLevel level = WarningLevel.UNKNOWN;
-                    if (current != null && current.getTimestamp() != null && current.getStatus() != null) {
-                        level = calculateWarningLevel(station, current.getWaterLevel(), null,
-                                current.getRainfall(), current.getStatus());
+                    if (station.isActive() && current != null && current.getTimestamp() != null
+                            && current.getStatus() != null && current.getStatus() != StationStatus.OFFLINE
+                            && current.getWarningLevel() != null) {
+                        // Die Messung enthält bereits die serverseitige Berechnung inklusive Frühwarnregel.
+                        level = current.getWarningLevel();
                     }
                     return new StationAlert(station.getId(), station.getName(), station.getRiver(), current, level);
                 })
+                .filter(alert -> warningLevel == null || alert.getWarningLevel() == warningLevel)
                 .collect(Collectors.toList());
     }
 

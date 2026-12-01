@@ -2,9 +2,9 @@ package com.example.floodmonitor.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -24,6 +24,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
         return errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Der Request-Medientyp wird nicht unterstützt.", request);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        return errorResponse(HttpStatus.BAD_REQUEST,
+                "Der Request-Body fehlt oder enthält ungültige JSON-/XML-Daten.", request);
     }
 
     // 404 - Station nicht gefunden
@@ -68,8 +74,11 @@ public class GlobalExceptionHandler {
     private ResponseEntity<ErrorResponse> errorResponse(HttpStatus status, String message, HttpServletRequest request) {
         ErrorResponse error = new ErrorResponse(LocalDateTime.now(), status.value(), status.getReasonPhrase(),
                 message, request.getRequestURI());
-        return ResponseEntity.status(status)
-                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .body(error);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+        // Nur bei einem nicht unterstützten Accept-Format ist eine Ausweichantwort nötig.
+        if (status == HttpStatus.NOT_ACCEPTABLE) {
+            response.contentType(MediaType.APPLICATION_JSON);
+        }
+        return response.body(error);
     }
 }
