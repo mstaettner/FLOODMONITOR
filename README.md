@@ -55,6 +55,21 @@ Unary-Aufrufe haben eine Deadline von fünf Sekunden. Der Live-Stream liefert ne
 
 Die Protobuf-Nachrichten verwenden UTC-Zeitstempel sowie getrennte Enums für Stationsstatus und Warnstufe. Bei der Warnstufe bedeutet `UNKNOWN`, dass keine aktuelle gültige Messung vorliegt. `UNSPECIFIED` steht für ein im Protokoll nicht geliefertes Feld.
 
+### gRPC-Statuscodes
+
+| Status | Wann er beim FloodMonitor auftritt |
+| --- | --- |
+| `OK` | Der Server hat den Aufruf erfolgreich abgeschlossen. |
+| `INVALID_ARGUMENT` | Eine Stations-ID fehlt oder ein Zeitraum, Filter oder Limit ist ungültig. |
+| `NOT_FOUND` | Die Station oder die angeforderte Messung fehlt. |
+| `DEADLINE_EXCEEDED` | Die Frist des Clients ist abgelaufen. |
+| `CANCELLED` | Der Client hat den Aufruf abgebrochen. |
+| `UNAVAILABLE` | Der gRPC-Transport kann den Dienst vorübergehend nicht erreichen. |
+| `INTERNAL` | Ein unerwarteter Fehler ist im Java-Dienst aufgetreten. Details stehen ausschließlich im Serverlog. |
+| `RESOURCE_EXHAUSTED` | Zu einem Abo warten bereits 32 Messungen und der Transport kann beim Eintreffen einer weiteren Messung keine aus der Warteschlange senden. |
+
+Bei einem Stream prüft der Server die Anfrage vor der Registrierung. Ist der Transport bereit, liefert er gepufferte Messungen in ihrer Reihenfolge. Beim Abbruch, bei Ablauf der Deadline oder beim Pufferüberlauf leert der Server den Puffer und entfernt den Listener. Wird eine Station inaktiv oder offline, kann ihr Stream offen bleiben und auf neue Messungen warten.
+
 [Implementierungslog](docs/GRPC-Log.md)
 
 ## Learning Objectives

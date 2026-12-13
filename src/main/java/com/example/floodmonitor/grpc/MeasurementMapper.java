@@ -34,7 +34,7 @@ final class MeasurementMapper {
     static LocalDateTime toUtc(Timestamp timestamp) {
         if (timestamp.getSeconds() < -62135596800L || timestamp.getSeconds() > 253402300799L
                 || timestamp.getNanos() < 0 || timestamp.getNanos() > 999999999) {
-            throw new IllegalArgumentException("Invalid timestamp");
+            throw GrpcErrors.invalidRequest("Invalid timestamp");
         }
         return LocalDateTime.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos(), ZoneOffset.UTC);
     }

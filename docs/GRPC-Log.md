@@ -79,3 +79,10 @@ REST liefert Ressourcendarstellungen als JSON oder XML. Bei gRPC beschreibt die 
 - Die bestehende Frühwarnregel bleibt erhalten. Ab der Warnschwelle reicht ein Anstieg von mehr als 15 cm seit der vorherigen Messung oder Regen von mehr als 10 mm/h. In beiden Fällen muss eine vorherige Messung vorliegen. Die Tests decken die Werte exakt an und knapp über beiden Grenzen ab. Sie prüfen ebenfalls beide Pegelschwellen, `UNKNOWN`, die Zeitgrenze mit einer festen Uhr und den Erhalt historischer Warnstufen.
 - Der Gradle-Build lief mit 49 erfolgreichen Tests.
 - Im laufenden Server mit einem konfigurierten Höchstalter von einer Sekunde lieferten REST und gRPC nach Ablauf der Frist dieselben drei Stationen mit aktueller Warnstufe UNKNOWN.
+
+## Prüfung von Punkt 5 – gRPC-Statuscodes und Aufruflebenszyklus
+
+- Bei der Prüfung fiel auf, dass die generische Behandlung von `IllegalArgumentException` auch Meldungen aus unerwarteten internen Fehlern an Clients weiterreichen konnte. Nur explizit markierte Fehler der Anfragevalidierung werden jetzt als `INVALID_ARGUMENT` mit einer Erklärung weitergegeben. Interne Fehler liefern `INTERNAL` mit einer allgemeinen Meldung.
+- Beim Streaming werden Mapping- und Sendefehler zusammen mit der Aufräumlogik behandelt. Ein volles Abo versucht zunächst, den Puffer zu leeren, falls der Transport gerade wieder bereit geworden ist. Ist der Puffer weiterhin voll, endet es einmalig mit `RESOURCE_EXHAUSTED`.
+- Tests mit einem kontrolliert gebremsten Observer prüfen die 32 ausstehenden Nachrichten, den Abschluss bei der 33. Messung, die Reihenfolge beim erneuten Senden und das Verwerfen des Puffers beim Abbruch. In-Process-Integrationstests prüfen ungültige Stream-Anfragen vor der Registrierung, `DEADLINE_EXCEEDED` beim verzögerten Einzelaufruf, den Listener-Abbau bei Deadline und Abbruch sowie `UNAVAILABLE` und die neutrale `INTERNAL`-Beschreibung.
+- Der Gradle-Build lief mit 58 erfolgreichen Tests.

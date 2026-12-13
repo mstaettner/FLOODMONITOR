@@ -70,11 +70,11 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
             LocalDateTime from = request.hasFrom() ? MeasurementMapper.toUtc(request.getFrom()) : null;
             LocalDateTime to = request.hasTo() ? MeasurementMapper.toUtc(request.getTo()) : null;
             if (from != null && to != null && from.isAfter(to)) {
-                throw new IllegalArgumentException("From must be at or before to");
+                throw GrpcErrors.invalidRequest("From must be at or before to");
             }
             int limit = request.hasLimit() ? request.getLimit() : DEFAULT_LIMIT;
             if (limit < 1 || limit > MAX_LIMIT) {
-                throw new IllegalArgumentException("Limit must be between 1 and " + MAX_LIMIT);
+                throw GrpcErrors.invalidRequest("Limit must be between 1 and " + MAX_LIMIT);
             }
             WarningLevel warning = request.hasWarningLevel() ? StationMapper.toDomain(request.getWarningLevel()) : null;
             return ListMeasurementsResponse.newBuilder().addAllMeasurements(
@@ -116,7 +116,7 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
 
     private static String requiredText(String value, String name) {
         if (value.isBlank()) {
-            throw new IllegalArgumentException(name + " must not be blank");
+            throw GrpcErrors.invalidRequest(name + " must not be blank");
         }
         return value.strip();
     }

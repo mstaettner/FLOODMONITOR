@@ -4,6 +4,7 @@ import com.example.floodmonitor.grpc.v1.Measurement;
 import com.example.floodmonitor.model.WarningLevel;
 import com.example.floodmonitor.service.MeasurementFeed;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import io.grpc.stub.ServerCallStreamObserver;
 
 import java.util.ArrayDeque;
@@ -46,11 +47,21 @@ final class MeasurementSubscription {
             return;
         }
         if (pending.size() == BUFFER_LIMIT) {
-            cancel();
-            observer.onError(Status.RESOURCE_EXHAUSTED.withDescription("Subscription buffer is full").asRuntimeException());
+            drain();
+            if (closed) {
+                return;
+            }
+            if (pending.size() == BUFFER_LIMIT) {
+                fail(Status.RESOURCE_EXHAUSTED.withDescription("Subscription buffer is full").asRuntimeException());
+                return;
+            }
+        }
+        try {
+            pending.add(MeasurementMapper.toProto(stationId, update.measurement()));
+        } catch (RuntimeException error) {
+            fail(GrpcErrors.toStatus(error));
             return;
         }
-        pending.add(MeasurementMapper.toProto(stationId, update.measurement()));
         drain();
     }
 
@@ -59,15 +70,22 @@ final class MeasurementSubscription {
             try {
                 observer.onNext(pending.remove());
             } catch (RuntimeException error) {
-                cancel();
-                if (!observer.isCancelled()) {
-                    observer.onError(GrpcErrors.toStatus(error));
-                }
+                fail(GrpcErrors.toStatus(error));
             }
         }
     }
 
+    private void fail(StatusRuntimeException error) {
+        cancel();
+        if (!observer.isCancelled()) {
+            observer.onError(error);
+        }
+    }
+
     private synchronized void cancel() {
+        if (closed) {
+            return;
+        }
         closed = true;
         pending.clear();
         unsubscribe.run();

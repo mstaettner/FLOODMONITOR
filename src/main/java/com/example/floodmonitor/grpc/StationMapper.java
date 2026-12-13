@@ -33,7 +33,7 @@ final class StationMapper {
             case WARNING_LEVEL_CRITICAL -> com.example.floodmonitor.model.WarningLevel.CRITICAL;
             case WARNING_LEVEL_UNKNOWN -> com.example.floodmonitor.model.WarningLevel.UNKNOWN;
             case WARNING_LEVEL_UNSPECIFIED, UNRECOGNIZED ->
-                    throw new IllegalArgumentException("Invalid warning level filter");
+                    throw GrpcErrors.invalidRequest("Invalid warning level filter");
         };
     }
 }

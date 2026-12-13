@@ -13,8 +13,12 @@ final class GrpcErrors {
     private GrpcErrors() {
     }
 
+    static RuntimeException invalidRequest(String description) {
+        return new InvalidRequestException(description);
+    }
+
     static StatusRuntimeException toStatus(RuntimeException error) {
-        if (error instanceof IllegalArgumentException) {
+        if (error instanceof InvalidRequestException) {
             return Status.INVALID_ARGUMENT.withDescription(error.getMessage()).asRuntimeException();
         }
         if (error instanceof StationNotFoundException) {
@@ -22,5 +26,12 @@ final class GrpcErrors {
         }
         LOGGER.error("Unexpected gRPC service failure", error);
         return Status.INTERNAL.withDescription("Unexpected server failure").asRuntimeException();
+    }
+
+    private static final class InvalidRequestException extends RuntimeException {
+
+        private InvalidRequestException(String description) {
+            super(description);
+        }
     }
 }
