@@ -1,7 +1,7 @@
 package com.example.floodmonitor.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
 
 public class Station {
@@ -12,10 +12,10 @@ public class Station {
     private double normalWaterLevel;
     private double warningWaterLevel;
     private double criticalWaterLevel;
-    private boolean isActive;
+    private volatile boolean isActive;
 
     // Liste der Messungen dieser Station
-    private List<Measurement> measurements = new ArrayList<>();
+    private volatile List<Measurement> measurements = new CopyOnWriteArrayList<>();
 
     public Station() {}
 
@@ -62,5 +62,5 @@ public class Station {
 
     @JsonIgnore
     public List<Measurement> getMeasurements() { return measurements; }
-    public void setMeasurements(List<Measurement> measurements) { this.measurements = measurements; }
+    public void setMeasurements(List<Measurement> measurements) { this.measurements = measurements == null ? new CopyOnWriteArrayList<>() : new CopyOnWriteArrayList<>(measurements); }
 }

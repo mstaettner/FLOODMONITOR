@@ -18,7 +18,7 @@ final class GrpcErrors {
             return Status.INVALID_ARGUMENT.withDescription(error.getMessage()).asRuntimeException();
         }
         if (error instanceof StationNotFoundException) {
-            return Status.NOT_FOUND.withDescription("Station not found").asRuntimeException();
+            return Status.NOT_FOUND.withDescription("Requested station or measurement not found").asRuntimeException();
         }
         LOGGER.error("Unexpected gRPC service failure", error);
         return Status.INTERNAL.withDescription("Unexpected server failure").asRuntimeException();

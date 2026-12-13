@@ -17,6 +17,10 @@ import java.util.stream.Collectors;
 public class SimulationService {
 
     private final StationRepository stationRepository;
+    private final MeasurementFeed measurementFeed = new MeasurementFeed();
+
+    @Value("${measurement.max-age-seconds:60}")
+    private long maxMeasurementAgeSeconds = 60;
     private final Random random = new Random();
     @Value("${simulation.enabled:true}")
     private boolean simulationEnabled = true;
@@ -69,6 +73,7 @@ public class SimulationService {
     }
 
     private void generateNextMeasurement(Station station) {
+        var publish = measurementFeed.recipients();
         List<Measurement> history = station.getMeasurements();
         Measurement prev = history.isEmpty() ? null : history.get(history.size() - 1);
 
@@ -86,7 +91,7 @@ public class SimulationService {
         // Korrigiert: Multiplikationszeichen '*' hinzugefügt
         double flowRate = Math.round((5.0 * Math.pow(levelInMeters, 1.5)) * 100.0) / 100.0;
 
-        double batteryLevel = Math.max(0.0, Math.round((lastBattery - 0.2) * 10.0) / 10.0);
+        double batteryLevel = Math.min(100.0, Math.max(0.0, Math.round((lastBattery - 0.2) * 10.0) / 10.0));
 
         StationStatus status = StationStatus.ONLINE;
         if (batteryLevel < 10.0) {
@@ -107,7 +112,8 @@ public class SimulationService {
                 warningLevel
         );
 
-        station.getMeasurements().add(newMeasurement);
+        history.add(newMeasurement);
+        publish.accept(new MeasurementFeed.Update(station.getId(), newMeasurement));
     }
 
     /**
@@ -152,8 +158,7 @@ public class SimulationService {
         return stationRepository.findAll().stream()
                 .filter(station -> river == null || river.isBlank() || station.getRiver().equalsIgnoreCase(river))
                 .filter(station -> active == null || station.isActive() == active)
-                .filter(station -> warningLevel == null || latestMeasurement(station)
-                        .map(measurement -> measurement.getWarningLevel() == warningLevel).orElse(warningLevel == WarningLevel.UNKNOWN))
+                .filter(station -> warningLevel == null || currentWarningLevel(station, latestMeasurement(station).orElse(null)) == warningLevel)
                 .collect(Collectors.toList());
     }
 
@@ -165,7 +170,8 @@ public class SimulationService {
                                              Integer limit, WarningLevel warningLevel) {
         Station station = getStationById(id)
                 .orElseThrow(() -> new com.example.floodmonitor.exception.StationNotFoundException("Station " + id + " wurde nicht gefunden"));
-        return station.getMeasurements().stream()
+        return List.copyOf(station.getMeasurements()).stream()
+                .filter(measurement -> measurement.getTimestamp() != null)
                 .filter(measurement -> from == null || !measurement.getTimestamp().isBefore(from))
                 .filter(measurement -> to == null || !measurement.getTimestamp().isAfter(to))
                 .filter(measurement -> warningLevel == null || measurement.getWarningLevel() == warningLevel)
@@ -216,8 +222,31 @@ public class SimulationService {
                 .collect(Collectors.toList());
     }
 
+    public List<StationAlert> getCurrentAlerts(String river, WarningLevel warningLevel) {
+        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusSeconds(maxMeasurementAgeSeconds);
+        return getAlerts(river, warningLevel).stream()
+                .filter(alert -> alert.getWarningLevel() == WarningLevel.WARNING
+                        || alert.getWarningLevel() == WarningLevel.CRITICAL)
+                .filter(alert -> !alert.getMeasurement().getTimestamp().isBefore(cutoff))
+                .toList();
+    }
+
+    private WarningLevel currentWarningLevel(Station station, Measurement measurement) {
+        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusSeconds(maxMeasurementAgeSeconds);
+        if (!station.isActive() || measurement == null || measurement.getTimestamp() == null
+                || measurement.getTimestamp().isBefore(cutoff) || measurement.getStatus() == null
+                || measurement.getStatus() == StationStatus.OFFLINE || measurement.getWarningLevel() == null) {
+            return WarningLevel.UNKNOWN;
+        }
+        return measurement.getWarningLevel();
+    }
+
+    public MeasurementFeed measurementFeed() {
+        return measurementFeed;
+    }
+
     private Optional<Measurement> latestMeasurement(Station station) {
-        return station.getMeasurements().stream().max(Comparator.comparing(Measurement::getTimestamp,
+        return List.copyOf(station.getMeasurements()).stream().max(Comparator.comparing(Measurement::getTimestamp,
                 Comparator.nullsFirst(Comparator.naturalOrder())));
     }
 

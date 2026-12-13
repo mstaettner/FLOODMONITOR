@@ -53,3 +53,41 @@ protobuf {
         }
     }
 }
+
+def windows = System.getProperty('os.name').startsWith('Windows')
+def pythonCommand = providers.gradleProperty('pythonExecutable').orElse(windows ? 'python' : 'python3')
+def pythonEnvironment = layout.buildDirectory.dir('grpc-python-venv')
+def venvPython = pythonEnvironment.map { it.file(windows ? 'Scripts/python.exe' : 'bin/python') }
+def pythonStubs = layout.buildDirectory.dir('generated/python')
+
+tasks.register('preparePythonGrpc') {
+    inputs.file('client/requirements.txt')
+    inputs.property('pythonExecutable', pythonCommand)
+    outputs.dir(pythonEnvironment)
+    doLast {
+        exec {
+            commandLine pythonCommand.get(), '-m', 'venv', pythonEnvironment.get().asFile
+        }
+        exec {
+            commandLine venvPython.get().asFile, '-m', 'pip', 'install', '-r', 'client/requirements.txt'
+        }
+    }
+}
+
+tasks.register('generatePythonProto', Exec) {
+    dependsOn 'preparePythonGrpc'
+    inputs.files(fileTree('src/main/proto') { include '**/*.proto' })
+    inputs.file('client/requirements.txt')
+    outputs.dir(pythonStubs)
+    doFirst {
+        def output = pythonStubs.get().asFile
+        output.mkdirs()
+        commandLine venvPython.get().asFile, '-m', 'grpc_tools.protoc', '-I', 'src/main/proto',
+                "--python_out=${output.absolutePath}", "--grpc_python_out=${output.absolutePath}",
+                'src/main/proto/flood_monitor.proto'
+    }
+}
+
+tasks.named('assemble') {
+    dependsOn 'generatePythonProto'
+}
