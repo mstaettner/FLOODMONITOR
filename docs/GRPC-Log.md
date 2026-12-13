@@ -71,3 +71,11 @@ REST liefert Ressourcendarstellungen als JSON oder XML. Bei gRPC beschreibt die 
 - Jede generierte Messung wird gespeichert und danach an die bereits registrierten Abonnenten veröffentlicht. Das Öffnen eines Abos startet keinen zusätzlichen Simulationslauf. Gleichzeitige Simulationsaufrufe laufen nacheinander. Messhistorien und Abonnentenlisten unterstützen gleichzeitige Leser.
 - Bei der Prüfung fiel auf, dass zwei gleichzeitige REST-Registrierungen eine ID aus demselben Stationszähler ableiten konnten. Die automatische ID-Vergabe und das Speichern erfolgen jetzt im selben synchronisierten Repository-Aufruf. Bereits vergebene IDs werden bei der Auswahl übersprungen und doppelte explizite IDs abgelehnt.
 - Der Gradle-Build lief mit 37 erfolgreichen Tests. Dazu gehören die Messwertgrenzen, das Überspringen inaktiver und abgeschalteter Stationen, konkurrierende Stationsregistrierungen und zwei gRPC-Abos mit derselben gespeicherten Messung. Beim laufenden Java-Server mit 250 ms Messintervall empfingen zwei getrennte Python-Channels dieselben drei neuen Messungen für Station 1.
+
+## Prüfung von Punkt 3 – Warnstufen
+
+- REST und gRPC behandelten alte Messungen unterschiedlich. Stationsfilter und aktuelle Warnmeldungen verwenden jetzt dieselbe Prüfung gegen die serverseitige UTC-Zeit. Der Grenzwert ist standardmäßig 60 Sekunden einschließlich des Grenzzeitpunkts. Eine ältere oder zukünftige Messung führt ebenso zu `UNKNOWN` wie ein ungültiger Pegel, fehlender Status oder eine inaktive bzw. abgeschaltete Station.
+- Übernommene Messungen erhalten ihre Warnstufe vor dem Speichern auf dem Server. Das gilt jetzt für alle mitgelieferten Messungen in zeitlicher Reihenfolge.
+- Die bestehende Frühwarnregel bleibt erhalten. Ab der Warnschwelle reicht ein Anstieg von mehr als 15 cm seit der vorherigen Messung oder Regen von mehr als 10 mm/h. In beiden Fällen muss eine vorherige Messung vorliegen. Die Tests decken die Werte exakt an und knapp über beiden Grenzen ab. Sie prüfen ebenfalls beide Pegelschwellen, `UNKNOWN`, die Zeitgrenze mit einer festen Uhr und den Erhalt historischer Warnstufen.
+- Der Gradle-Build lief mit 49 erfolgreichen Tests.
+- Im laufenden Server mit einem konfigurierten Höchstalter von einer Sekunde lieferten REST und gRPC nach Ablauf der Frist dieselben drei Stationen mit aktueller Warnstufe UNKNOWN.

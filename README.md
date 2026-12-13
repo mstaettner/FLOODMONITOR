@@ -34,7 +34,22 @@ Unter Linux und macOS lauten die entsprechenden Pfade `./gradlew` und `./build/g
 
 `--target HOST:PORT` stellt die Clientadresse um. `--no-active` filtert nach inaktiven Stationen. Ohne Aktivitätsoption werden beide Zustände berücksichtigt. `--warning-level` nimmt `normal`, `warning`, `critical` oder `unknown` an. `history` akzeptiert zusätzlich `--from` und `--to` als ISO-8601-Zeitangaben mit Zeitzone. Der Zeitraum ist einschließlich beider Grenzen. Das Standardlimit beträgt 100, erlaubt sind 1 bis 1000.
 
-Eine aktuelle Warnung ist die jüngste gültige Messung einer aktiven Station mit Warnstufe `WARNING` oder `CRITICAL`. Messungen sind standardmäßig 60 Sekunden aktuell. Über `MEASUREMENT_MAX_AGE_SECONDS` ist der Zeitraum konfigurierbar. `SIMULATION_INTERVAL` setzt den Messabstand in Millisekunden. Historische und neueste gespeicherte Messungen behalten ihre bei der Erfassung berechnete Warnstufe.
+### Warnstufen und Aktualität
+
+| Messung | Serverseitige Warnstufe |
+| --- | --- |
+| Pegel unter der Warnschwelle | `NORMAL` |
+| Pegel ab der Warnschwelle und unter der kritischen Schwelle | `WARNING` |
+| Pegel ab der kritischen Schwelle | `CRITICAL` |
+| Keine aktuelle, gültige Messung für die Station | `UNKNOWN` |
+
+Die Frühwarnregel kann bereits ab der Warnschwelle `CRITICAL` auslösen. Dazu muss eine vorherige Messung vorliegen und entweder der Pegel seit dieser Messung um **mehr als 15 cm** gestiegen sein oder der Niederschlag **mehr als 10 mm/h** betragen. Genau 15 cm und genau 10 mm/h lösen für sich keine Hochstufung aus.
+
+Der Server bewertet die neueste Messung als aktuell, wenn ihr UTC-Zeitstempel zwischen der Abfragezeit minus `MEASUREMENT_MAX_AGE_SECONDS` und der Abfragezeit liegt, einschließlich beider Grenzen. Der Standard sind 60 Sekunden. Fehlende Messungen, zukünftige Zeitstempel, ungültige Pegel und Messungen ohne gültigen Stationsstatus führen zu `UNKNOWN`. Inaktive und als `OFFLINE` gemeldete Stationen haben ebenfalls die aktuelle Warnstufe `UNKNOWN`.
+
+`ListStations` nutzt diese aktuelle Warnstufe für den Warnstufenfilter. `ListAlerts` liefert nur aktuelle Warnungen mit `WARNING` oder `CRITICAL`. Beim Abruf historischer oder zuletzt gespeicherter Messungen bleibt die bei der Speicherung ermittelte Warnstufe erhalten. Die Clients können nach Warnstufen filtern. Die Berechnung findet vollständig auf dem Server statt.
+
+`SIMULATION_INTERVAL` setzt den Messabstand in Millisekunden.
 
 Unary-Aufrufe haben eine Deadline von fünf Sekunden. Der Live-Stream liefert neue Messungen der gewählten Station ohne Wiederholung der Historie. Strg+C oder das Erreichen der Stream-Deadline beendet das jeweilige Abo. Die Simulation läuft weiter. Pro Abo werden höchstens 32 ausstehende Nachrichten gepuffert. Läuft der Puffer voll, endet das Abo mit `RESOURCE_EXHAUSTED`.
 

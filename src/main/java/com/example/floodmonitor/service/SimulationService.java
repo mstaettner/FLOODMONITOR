@@ -5,9 +5,11 @@ import com.example.floodmonitor.model.WarningLevel;
 import com.example.floodmonitor.model.*;
 import com.example.floodmonitor.repository.StationRepository;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
@@ -16,7 +18,11 @@ import java.util.stream.Collectors;
 @Service
 public class SimulationService {
 
+    private static final double RAPID_RISE_CM = 15.0;
+    private static final double HEAVY_RAIN_MM_PER_HOUR = 10.0;
+
     private final StationRepository stationRepository;
+    private final Clock clock;
     private final MeasurementFeed measurementFeed = new MeasurementFeed();
 
     @Value("${measurement.max-age-seconds:60}")
@@ -25,9 +31,19 @@ public class SimulationService {
     @Value("${simulation.enabled:true}")
     private boolean simulationEnabled = true;
 
+    @Autowired
     public SimulationService(StationRepository stationRepository) {
+        this(stationRepository, Clock.systemUTC());
+    }
+
+    SimulationService(StationRepository stationRepository, Clock clock) {
         this.stationRepository = stationRepository;
+        this.clock = clock;
         initStations();
+    }
+
+    private LocalDateTime nowUtc() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
     private void initStations() {
@@ -98,7 +114,7 @@ public class SimulationService {
         WarningLevel warningLevel = calculateWarningLevel(station, currentWaterLevel, prev, rainfall, status);
 
         Measurement newMeasurement = new Measurement(
-                LocalDateTime.now(ZoneOffset.UTC),
+                nowUtc(),
                 currentWaterLevel,
                 flowRate,
                 rainfall,
@@ -117,8 +133,7 @@ public class SimulationService {
      * Anstiegsgeschwindigkeit und Niederschlag.
      */
     public WarningLevel calculateWarningLevel(Station station, Double currentWaterLevel, Measurement previousMeasurement, double rainfall, StationStatus status) {
-        // Regel 1: Keine gültige Messung, inaktiv oder OFFLINE -> UNKNOWN
-        if (currentWaterLevel == null || status == StationStatus.OFFLINE || !station.isActive()) {
+        if (!isValidWaterLevel(station, currentWaterLevel, status)) {
             return WarningLevel.UNKNOWN;
         }
 
@@ -127,23 +142,22 @@ public class SimulationService {
             return WarningLevel.CRITICAL;
         }
 
-        // Regel 3: Anstiegsgeschwindigkeit & Starkregen (Frühwarnung)
-        if (previousMeasurement != null) {
-            double waterRise = currentWaterLevel - previousMeasurement.getWaterLevel();
-            // Wenn der Pegel rasch ansteigt (> 15cm pro Intervall) ODER extremer Regen fällt (> 10mm/h),
-            // wird bereits ab dem Warnwert direkt CRITICAL ausgelöst.
-            if ((waterRise > 15.0 || rainfall > 10.0) && currentWaterLevel >= station.getWarningWaterLevel()) {
-                return WarningLevel.CRITICAL;
-            }
+        if (currentWaterLevel < station.getWarningWaterLevel()) {
+            return WarningLevel.NORMAL;
         }
 
-        // Regel 4: Warnwasserstand erreicht -> WARNING
-        if (currentWaterLevel >= station.getWarningWaterLevel()) {
-            return WarningLevel.WARNING;
+        // A previous sample is required for the early warning rule.
+        if (previousMeasurement != null
+                && (currentWaterLevel > previousMeasurement.getWaterLevel() + RAPID_RISE_CM
+                    || rainfall > HEAVY_RAIN_MM_PER_HOUR)) {
+            return WarningLevel.CRITICAL;
         }
+        return WarningLevel.WARNING;
+    }
 
-        // Regel 5: Standardfall -> NORMAL
-        return WarningLevel.NORMAL;
+    private static boolean isValidWaterLevel(Station station, Double waterLevel, StationStatus status) {
+        return station.isActive() && status != null && status != StationStatus.OFFLINE
+                && waterLevel != null && Double.isFinite(waterLevel) && waterLevel >= 0.0;
     }
 
     public List<Station> getStations() {
@@ -151,10 +165,11 @@ public class SimulationService {
     }
 
     public List<Station> getStations(String river, Boolean active, WarningLevel warningLevel) {
+        LocalDateTime now = nowUtc();
         return stationRepository.findAll().stream()
                 .filter(station -> river == null || river.isBlank() || station.getRiver().equalsIgnoreCase(river))
                 .filter(station -> active == null || station.isActive() == active)
-                .filter(station -> warningLevel == null || currentWarningLevel(station, latestMeasurement(station).orElse(null)) == warningLevel)
+                .filter(station -> warningLevel == null || currentWarningLevel(station, latestMeasurement(station).orElse(null), now) == warningLevel)
                 .collect(Collectors.toList());
     }
 
@@ -200,18 +215,13 @@ public class SimulationService {
     }
 
     public List<StationAlert> getAlerts(String river, WarningLevel warningLevel) {
+        LocalDateTime now = nowUtc();
         return stationRepository.findAll().stream()
                 .filter(station -> river == null || river.isBlank()
                         || (station.getRiver() != null && station.getRiver().equalsIgnoreCase(river)))
                 .map(station -> {
                     Measurement current = latestMeasurement(station).orElse(null);
-                    WarningLevel level = WarningLevel.UNKNOWN;
-                    if (station.isActive() && current != null && current.getTimestamp() != null
-                            && current.getStatus() != null && current.getStatus() != StationStatus.OFFLINE
-                            && current.getWarningLevel() != null) {
-                        // Die Messung enthält bereits die serverseitige Berechnung inklusive Frühwarnregel.
-                        level = current.getWarningLevel();
-                    }
+                    WarningLevel level = currentWarningLevel(station, current, now);
                     return new StationAlert(station.getId(), station.getName(), station.getRiver(), current, level);
                 })
                 .filter(alert -> warningLevel == null || alert.getWarningLevel() == warningLevel)
@@ -219,19 +229,17 @@ public class SimulationService {
     }
 
     public List<StationAlert> getCurrentAlerts(String river, WarningLevel warningLevel) {
-        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusSeconds(maxMeasurementAgeSeconds);
         return getAlerts(river, warningLevel).stream()
                 .filter(alert -> alert.getWarningLevel() == WarningLevel.WARNING
                         || alert.getWarningLevel() == WarningLevel.CRITICAL)
-                .filter(alert -> !alert.getMeasurement().getTimestamp().isBefore(cutoff))
                 .toList();
     }
 
-    private WarningLevel currentWarningLevel(Station station, Measurement measurement) {
-        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusSeconds(maxMeasurementAgeSeconds);
-        if (!station.isActive() || measurement == null || measurement.getTimestamp() == null
-                || measurement.getTimestamp().isBefore(cutoff) || measurement.getStatus() == null
-                || measurement.getStatus() == StationStatus.OFFLINE || measurement.getWarningLevel() == null) {
+    private WarningLevel currentWarningLevel(Station station, Measurement measurement, LocalDateTime now) {
+        if (measurement == null || !isValidWaterLevel(station, measurement.getWaterLevel(), measurement.getStatus())
+                || measurement.getTimestamp() == null || measurement.getTimestamp().isAfter(now)
+                || measurement.getTimestamp().isBefore(now.minusSeconds(maxMeasurementAgeSeconds))
+                || measurement.getWarningLevel() == null) {
             return WarningLevel.UNKNOWN;
         }
         return measurement.getWarningLevel();
@@ -247,22 +255,19 @@ public class SimulationService {
     }
 
     public Station addStation(Station station) {
-
-        // Falls der Client eine Messung mitgeschickt hat: Warnstufe serverseitig erzwingen/berechnen
-        if (station.getMeasurements() != null && !station.getMeasurements().isEmpty()) {
-            Measurement last = station.getMeasurements().get(station.getMeasurements().size() - 1);
-
-            // Überschreibt jeden vom Client vorgegebenen Wert mit der echten Backend-Berechnung
-            WarningLevel calculated = calculateWarningLevel(
-                    station,
-                    last.getWaterLevel(),
-                    null,
-                    last.getRainfall(),
-                    last.getStatus()
-            );
-            last.setWarningLevel(calculated);
+        List<Measurement> ordered = station.getMeasurements().stream()
+                .sorted(Comparator.comparing(Measurement::getTimestamp,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        Measurement previous = null;
+        for (Measurement measurement : ordered) {
+            WarningLevel calculated = calculateWarningLevel(station, measurement.getWaterLevel(), previous,
+                    measurement.getRainfall(), measurement.getStatus());
+            measurement.setWarningLevel(calculated);
+            if (measurement.getTimestamp() != null && calculated != WarningLevel.UNKNOWN) {
+                previous = measurement;
+            }
         }
-
         return stationRepository.save(station);
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -223,7 +224,7 @@ class StationControllerTest {
         SimulationService service = new SimulationService(repository);
         for (String id : List.of("Rain", "Rise")) {
             Station station = new Station(id, id, "TestRiver", new Location(0, 0), 100, 200, 300, true);
-            Measurement previous = new Measurement(LocalDateTime.parse("2026-10-31T12:00:00"),
+            Measurement previous = new Measurement(LocalDateTime.now(ZoneOffset.UTC).minusSeconds(10),
                     id.equals("Rise") ? 200 : 215, 10, 0, 15, 90, StationStatus.ONLINE, WarningLevel.WARNING);
             double rainfall = id.equals("Rain") ? 12 : 0;
             WarningLevel level = service.calculateWarningLevel(station, 220.0, previous, rainfall, StationStatus.ONLINE);
@@ -242,7 +243,7 @@ class StationControllerTest {
     private void addAlertStation(SimulationService service, String id, String river,
                                  double waterLevel, StationStatus status) {
         Station candidate = new Station(id, id, river, new Location(0, 0), 100, 200, 300, true);
-        candidate.getMeasurements().add(new Measurement(LocalDateTime.parse("2026-10-31T12:00:00"),
+        candidate.getMeasurements().add(new Measurement(LocalDateTime.now(ZoneOffset.UTC),
                 waterLevel, 10, 0, 15, 90, status, WarningLevel.UNKNOWN));
         service.addStation(candidate);
     }
