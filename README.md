@@ -1,5 +1,33 @@
 # Flood Monitor REST API – Starter Project
 
+## gRPC-Erweiterung
+
+Der gRPC-Server verwendet den vorhandenen FloodMonitor-Service und dessen Stationen. Für den ersten Stand ist `ListStations` mit Fluss-, Aktivitäts- und Warnstufenfilter verfügbar.
+
+Starte den Java-Server im Projektordner mit JDK 17 oder 21:
+
+```powershell
+.\gradlew.bat clean build
+.\gradlew.bat bootRun
+```
+
+Der lokale gRPC-Endpunkt ist standardmäßig `127.0.0.1:9090`. Setze bei Bedarf `GRPC_HOST` und `GRPC_PORT` vor dem Start. Die Verbindung in diesem Beispiel verwendet kein TLS.
+
+Erzeuge in einem zweiten Terminal die Python-Stubs aus dem gemeinsamen Vertrag und starte den Client:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r client/requirements.txt
+.\.venv\Scripts\python.exe -m grpc_tools.protoc -I src/main/proto --python_out=client --grpc_python_out=client src/main/proto/flood_monitor.proto
+.\.venv\Scripts\python.exe client/flood_monitor.py
+.\.venv\Scripts\python.exe client/flood_monitor.py --river Donau --active
+```
+
+Mit `--target HOST:PORT` stellst du die Serveradresse im Client ein. `--no-active` filtert nach inaktiven Stationen. Ohne Aktivitätsoption werden beide Zustände berücksichtigt. Der Client setzt pro Aufruf eine Deadline von fünf Sekunden.
+
+[Implementierungslog](docs/GRPC-Log.md)
+
+
 ## Learning Objectives
 
 In this exercise you will learn how to:
