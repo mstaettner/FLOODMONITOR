@@ -2,31 +2,45 @@
 
 ## gRPC-Erweiterung
 
-Der gRPC-Server verwendet den vorhandenen FloodMonitor-Service und dessen Stationen. Für den ersten Stand ist `ListStations` mit Fluss-, Aktivitäts- und Warnstufenfilter verfügbar.
+Der gRPC-Server verwendet die vorhandenen Stationen, den Simulator und die Warnberechnung. REST bleibt parallel verfügbar. Der Python-Client ruft den gRPC-Server direkt über HTTP/2 auf.
 
-Starte den Java-Server im Projektordner mit JDK 17 oder 21:
+### Bauen und starten
+
+Voraussetzungen sind JDK 17 oder 21 und Python ab 3.11. Gradle erzeugt die Java- und Python-Stubs aus `src/main/proto/flood_monitor.proto` und richtet die Python-Umgebung unter `build/` automatisch ein. Mit `-PpythonExecutable=PFAD` kannst du den verwendeten Python-Interpreter wählen.
+
+Starte in einem PowerShell-Terminal den Server:
 
 ```powershell
 .\gradlew.bat clean build
 .\gradlew.bat bootRun
 ```
 
-Der lokale gRPC-Endpunkt ist standardmäßig `127.0.0.1:9090`. Setze bei Bedarf `GRPC_HOST` und `GRPC_PORT` vor dem Start. Die Verbindung in diesem Beispiel verwendet kein TLS.
+Der lokale gRPC-Endpunkt ist standardmäßig `127.0.0.1:9090`. Setze bei Bedarf `GRPC_HOST` und `GRPC_PORT` vor dem Start. Die lokale Beispielverbindung verwendet kein TLS.
 
-Erzeuge in einem zweiten Terminal die Python-Stubs aus dem gemeinsamen Vertrag und starte den Client:
+Führe in einem zweiten PowerShell-Terminal die gewünschten Aufrufe aus:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r client/requirements.txt
-.\.venv\Scripts\python.exe -m grpc_tools.protoc -I src/main/proto --python_out=client --grpc_python_out=client src/main/proto/flood_monitor.proto
-.\.venv\Scripts\python.exe client/flood_monitor.py
-.\.venv\Scripts\python.exe client/flood_monitor.py --river Donau --active
+$env:PYTHONPATH = Join-Path (Get-Location) 'build/generated/python'
+$python = '.\build\grpc-python-venv\Scripts\python.exe'
+& $python -P client/flood_monitor.py stations --river Donau --active
+& $python -P client/flood_monitor.py station 1
+& $python -P client/flood_monitor.py latest 1
+& $python -P client/flood_monitor.py history 1 --limit 10
+& $python -P client/flood_monitor.py alerts
+& $python -P client/flood_monitor.py subscribe 1 --stream-timeout 60
 ```
 
-Mit `--target HOST:PORT` stellst du die Serveradresse im Client ein. `--no-active` filtert nach inaktiven Stationen. Ohne Aktivitätsoption werden beide Zustände berücksichtigt. Der Client setzt pro Aufruf eine Deadline von fünf Sekunden.
+Unter Linux und macOS lauten die entsprechenden Pfade `./gradlew` und `./build/grpc-python-venv/bin/python`. Setze dort `PYTHONPATH` mit `export PYTHONPATH="$PWD/build/generated/python"`.
+
+`--target HOST:PORT` stellt die Clientadresse um. `--no-active` filtert nach inaktiven Stationen. Ohne Aktivitätsoption werden beide Zustände berücksichtigt. `--warning-level` nimmt `normal`, `warning`, `critical` oder `unknown` an. `history` akzeptiert zusätzlich `--from` und `--to` als ISO-8601-Zeitangaben mit Zeitzone. Der Zeitraum ist einschließlich beider Grenzen. Das Standardlimit beträgt 100, erlaubt sind 1 bis 1000.
+
+Eine aktuelle Warnung ist die jüngste gültige Messung einer aktiven Station mit Warnstufe `WARNING` oder `CRITICAL`. Messungen sind standardmäßig 60 Sekunden aktuell. Über `MEASUREMENT_MAX_AGE_SECONDS` ist der Zeitraum konfigurierbar. `SIMULATION_INTERVAL` setzt den Messabstand in Millisekunden. Historische und neueste gespeicherte Messungen behalten ihre bei der Erfassung berechnete Warnstufe.
+
+Unary-Aufrufe haben eine Deadline von fünf Sekunden. Der Live-Stream liefert neue Messungen der gewählten Station ohne Wiederholung der Historie. Strg+C oder das Erreichen der Stream-Deadline beendet das jeweilige Abo. Die Simulation läuft weiter. Pro Abo werden höchstens 32 ausstehende Nachrichten gepuffert. Läuft der Puffer voll, endet das Abo mit `RESOURCE_EXHAUSTED`.
+
+Die Protobuf-Nachrichten verwenden UTC-Zeitstempel sowie getrennte Enums für Stationsstatus und Warnstufe. Bei der Warnstufe bedeutet `UNKNOWN`, dass keine aktuelle gültige Messung vorliegt. `UNSPECIFIED` steht für ein im Protokoll nicht geliefertes Feld.
 
 [Implementierungslog](docs/GRPC-Log.md)
-
 
 ## Learning Objectives
 
