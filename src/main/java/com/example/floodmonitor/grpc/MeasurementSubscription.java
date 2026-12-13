@@ -56,7 +56,14 @@ final class MeasurementSubscription {
 
     private synchronized void drain() {
         while (!closed && !pending.isEmpty() && observer.isReady() && !observer.isCancelled()) {
-            observer.onNext(pending.remove());
+            try {
+                observer.onNext(pending.remove());
+            } catch (RuntimeException error) {
+                cancel();
+                if (!observer.isCancelled()) {
+                    observer.onError(GrpcErrors.toStatus(error));
+                }
+            }
         }
     }
 

@@ -63,3 +63,11 @@ Nach Ablauf der Stream-Deadline war der Unary-Aufruf für Station 1 weiterhin er
 ## Unterschied zur REST-Übung
 
 REST liefert Ressourcendarstellungen als JSON oder XML. Bei gRPC beschreibt die `.proto`-Datei aufrufbare Methoden und ihr Nachrichtenformat. Die generierten Stubs übertragen binäre Protobuf-Nachrichten über HTTP/2. Der Live-Stream hält einen einzigen RPC offen und sendet weitere Messwerte bei ihrer Entstehung. Beim REST-Abruf neuer Messungen wären wiederholte Einzelabfragen nötig.
+
+## Prüfung von Punkt 2 – Messsimulation
+
+- Der bestehende Simulator startet mit den Stationen Wien, Linz und Salzburg. Der eine Spring-Zeitplan läuft standardmäßig alle 10.000 ms. Mit `SIMULATION_INTERVAL` lässt sich der Abstand ändern.
+- Bei aktiven Stationen mit Status `ONLINE` geht der vorherige Pegel in die nächste Messung ein. Ab mehr als 3 mm/h Regen steigt der Pegel im Modell um 0,8 cm je mm/h. Bei weniger Regen schwankt er leicht. Der modellierte Abfluss ist `5 × Pegel_in_Metern^1,5`. Der Pegel ist mindestens null. Der Simulator verringert den vorherigen Batteriestand um 0,2 Prozentpunkte und begrenzt ihn auf 0 bis 100 Prozent. Inaktive Stationen und Stationen, deren letzte Messung `OFFLINE` oder `MAINTENANCE` meldet, erzeugen bis zur Wiederaufnahme des Betriebs keine weiteren Messungen.
+- Jede generierte Messung wird gespeichert und danach an die bereits registrierten Abonnenten veröffentlicht. Das Öffnen eines Abos startet keinen zusätzlichen Simulationslauf. Gleichzeitige Simulationsaufrufe laufen nacheinander. Messhistorien und Abonnentenlisten unterstützen gleichzeitige Leser.
+- Bei der Prüfung fiel auf, dass zwei gleichzeitige REST-Registrierungen eine ID aus demselben Stationszähler ableiten konnten. Die automatische ID-Vergabe und das Speichern erfolgen jetzt im selben synchronisierten Repository-Aufruf. Bereits vergebene IDs werden bei der Auswahl übersprungen und doppelte explizite IDs abgelehnt.
+- Der Gradle-Build lief mit 37 erfolgreichen Tests. Dazu gehören die Messwertgrenzen, das Überspringen inaktiver und abgeschalteter Stationen, konkurrierende Stationsregistrierungen und zwei gRPC-Abos mit derselben gespeicherten Messung. Beim laufenden Java-Server mit 250 ms Messintervall empfingen zwei getrennte Python-Channels dieselben drei neuen Messungen für Station 1.

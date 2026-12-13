@@ -146,6 +146,35 @@ class FloodMonitorMeasurementsTest {
         assertThat(stub().getStation(GetStationRequest.newBuilder().setStationId("1").build()).getId()).isEqualTo("1");
     }
 
+    @Test
+    void twoSubscriptionsReceiveTheSameStoredSamplesFromOneSimulation() {
+        var request = SubscribeMeasurementsRequest.newBuilder().setStationId("1").build();
+        var first = new RecordingSubscription();
+        var second = new RecordingSubscription();
+        var asyncStub = FloodMonitorServiceGrpc.newStub(channel).withDeadlineAfter(5, TimeUnit.SECONDS);
+        var station = repository.findById("1").orElseThrow();
+        int before = station.getMeasurements().size();
+
+        asyncStub.subscribeMeasurements(request, first);
+        asyncStub.subscribeMeasurements(request, second);
+
+        assertThat(first.received).isEmpty();
+        assertThat(second.received).isEmpty();
+        assertThat(station.getMeasurements()).hasSize(before);
+        simulation.runSimulationCycle();
+
+        assertThat(station.getMeasurements()).hasSize(before + 1);
+        assertThat(first.received).hasSize(1).containsExactlyElementsOf(second.received);
+        assertThat(stub().getLatestMeasurement(GetLatestMeasurementRequest.newBuilder().setStationId("1").build()))
+                .isEqualTo(first.received.get(0));
+
+        first.call.cancel("first client finished", null);
+        simulation.runSimulationCycle();
+        assertThat(first.received).hasSize(1);
+        assertThat(second.received).hasSize(2);
+        second.call.cancel("second client finished", null);
+    }
+
     private FloodMonitorServiceGrpc.FloodMonitorServiceBlockingStub stub() {
         return FloodMonitorServiceGrpc.newBlockingStub(channel).withDeadlineAfter(5, TimeUnit.SECONDS);
     }

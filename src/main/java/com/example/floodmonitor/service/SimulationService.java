@@ -46,12 +46,12 @@ public class SimulationService {
 
         // Ersten Initial-Messwert erzeugen
         for (Station s : stationRepository.findAll()) {
-            generateNextMeasurement(s);
+            generateNextMeasurement(s, s.getMeasurements(), null);
         }
     }
 
     @Scheduled(fixedRateString = "${simulation.interval:10000}")
-    public void runSimulationCycle() {
+    public synchronized void runSimulationCycle() {
         if (!simulationEnabled) {
             return;
         }
@@ -60,22 +60,19 @@ public class SimulationService {
                 continue;
             }
 
-            List<Measurement> measurements = station.getMeasurements();
-            if (!measurements.isEmpty()) {
-                Measurement last = measurements.get(measurements.size() - 1);
-                if (last.getStatus() != StationStatus.ONLINE) {
-                    continue;
-                }
+            List<Measurement> history = station.getMeasurements();
+            int size = history.size();
+            Measurement previous = size == 0 ? null : history.get(size - 1);
+            if (previous != null && previous.getStatus() != StationStatus.ONLINE) {
+                continue;
             }
 
-            generateNextMeasurement(station);
+            generateNextMeasurement(station, history, previous);
         }
     }
 
-    private void generateNextMeasurement(Station station) {
+    private void generateNextMeasurement(Station station, List<Measurement> history, Measurement prev) {
         var publish = measurementFeed.recipients();
-        List<Measurement> history = station.getMeasurements();
-        Measurement prev = history.isEmpty() ? null : history.get(history.size() - 1);
 
         double lastLevel = (prev != null) ? prev.getWaterLevel() : station.getNormalWaterLevel();
         double lastBattery = (prev != null) ? prev.getBatteryLevel() : 100.0;
@@ -88,7 +85,6 @@ public class SimulationService {
         double currentWaterLevel = Math.max(0.0, Math.round((lastLevel + delta) * 100.0) / 100.0);
 
         double levelInMeters = currentWaterLevel / 100.0;
-        // Korrigiert: Multiplikationszeichen '*' hinzugefügt
         double flowRate = Math.round((5.0 * Math.pow(levelInMeters, 1.5)) * 100.0) / 100.0;
 
         double batteryLevel = Math.min(100.0, Math.max(0.0, Math.round((lastBattery - 0.2) * 10.0) / 10.0));
@@ -251,9 +247,6 @@ public class SimulationService {
     }
 
     public Station addStation(Station station) {
-        if (station.getId() == null || station.getId().isBlank()) {
-            station.setId(String.valueOf(stationRepository.findAll().size() + 1));
-        }
 
         // Falls der Client eine Messung mitgeschickt hat: Warnstufe serverseitig erzwingen/berechnen
         if (station.getMeasurements() != null && !station.getMeasurements().isEmpty()) {

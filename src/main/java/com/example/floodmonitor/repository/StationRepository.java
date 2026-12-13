@@ -21,7 +21,13 @@ public class StationRepository {
 
     public synchronized Station save(Station station) {
         if (station.getId() == null || station.getId().isBlank()) {
-            station.setId(String.valueOf(stations.size() + 1));
+            int candidate = stations.size() + 1;
+            while (findById(String.valueOf(candidate)).isPresent()) {
+                candidate++;
+            }
+            station.setId(String.valueOf(candidate));
+        } else if (findById(station.getId()).isPresent()) {
+            throw new IllegalArgumentException("Eine Station mit dieser ID existiert bereits");
         }
         stations.add(station);
         return station;

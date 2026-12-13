@@ -11,7 +11,7 @@ public class Measurement {
     private double rainfall;   // in mm/h
     private double temperature;// in °C
     private double batteryLevel; // in %
-    private StationStatus status;
+    private volatile StationStatus status;
     private WarningLevel warningLevel;
 
     public Measurement() {}
