@@ -34,6 +34,25 @@ Unter Linux und macOS lauten die entsprechenden Pfade `./gradlew` und `./build/g
 
 `--target HOST:PORT` stellt die Clientadresse um. `--no-active` filtert nach inaktiven Stationen. Ohne Aktivitätsoption werden beide Zustände berücksichtigt. `--warning-level` nimmt `normal`, `warning`, `critical` oder `unknown` an. `history` akzeptiert zusätzlich `--from` und `--to` als ISO-8601-Zeitangaben mit Zeitzone. Der Zeitraum ist einschließlich beider Grenzen. Das Standardlimit beträgt 100, erlaubt sind 1 bis 1000.
 
+### Mehrere Befehle in einer Sitzung
+
+Starte mit denselben Pfaden aus dem Beispiel den interaktiven Client:
+
+```powershell
+& $python -P client/flood_monitor.py shell
+```
+
+Danach kannst du am Prompt mehrere Befehle hintereinander eingeben:
+
+```text
+floodmonitor> stations --river Donau
+floodmonitor> latest 1
+floodmonitor> history 1 --from 2026-12-01T00:00:00Z --limit 3
+floodmonitor> subscribe 1 --stream-timeout 60
+```
+
+Die Sitzung verwendet einen blockierenden Kanal für alle Einzelaufrufe und bei Bedarf einen zweiten, asynchronen Kanal für Live-Abos. Strg+C beendet das aktive Abo und führt zurück zum Prompt. Mit `exit` beendest du die Sitzung und schließt beide Kanäle. Fehlermeldungen zeigen den gRPC-Status an. Bei `UNAVAILABLE` weist der Client zusätzlich auf Serverstart und Zieladresse hin.
+
 ### Warnstufen und Aktualität
 
 | Messung | Serverseitige Warnstufe |
@@ -69,6 +88,10 @@ Die Protobuf-Nachrichten verwenden UTC-Zeitstempel sowie getrennte Enums für St
 | `RESOURCE_EXHAUSTED` | Zu einem Abo warten bereits 32 Messungen und der Transport kann beim Eintreffen einer weiteren Messung keine aus der Warteschlange senden. |
 
 Bei einem Stream prüft der Server die Anfrage vor der Registrierung. Ist der Transport bereit, liefert er gepufferte Messungen in ihrer Reihenfolge. Beim Abbruch, bei Ablauf der Deadline oder beim Pufferüberlauf leert der Server den Puffer und entfernt den Listener. Wird eine Station inaktiv oder offline, kann ihr Stream offen bleiben und auf neue Messungen warten.
+
+### Browser-Client
+
+Der vorhandene Webclient läuft weiterhin über die REST-Schnittstelle unter `http://localhost:8080/`. Die Browser-APIs stellen JavaScript die für natives gRPC benötigte Kontrolle über HTTP/2 und die Status-Trailer nicht direkt bereit. Eine Browser-Alternative wäre gRPC-Web mit einem JavaScript-Stub und einem Proxy, der zwischen gRPC-Web und dem nativen gRPC-Server übersetzt. [gRPC-Web-Protokoll](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) · [gRPC-Web-Tutorial](https://grpc.io/docs/platforms/web/basics/)
 
 [Implementierungslog](docs/GRPC-Log.md)
 

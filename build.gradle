@@ -91,3 +91,15 @@ tasks.register('generatePythonProto', Exec) {
 tasks.named('assemble') {
     dependsOn 'generatePythonProto'
 }
+
+tasks.register('testPythonClient', Exec) {
+    dependsOn 'generatePythonProto'
+    doFirst {
+        environment 'PYTHONPATH', files(pythonStubs, layout.projectDirectory).asPath
+        commandLine venvPython.get().asFile, '-P', '-m', 'unittest', 'client.test_flood_monitor'
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'testPythonClient'
+}

@@ -86,3 +86,11 @@ REST liefert Ressourcendarstellungen als JSON oder XML. Bei gRPC beschreibt die 
 - Beim Streaming werden Mapping- und Sendefehler zusammen mit der Aufräumlogik behandelt. Ein volles Abo versucht zunächst, den Puffer zu leeren, falls der Transport gerade wieder bereit geworden ist. Ist der Puffer weiterhin voll, endet es einmalig mit `RESOURCE_EXHAUSTED`.
 - Tests mit einem kontrolliert gebremsten Observer prüfen die 32 ausstehenden Nachrichten, den Abschluss bei der 33. Messung, die Reihenfolge beim erneuten Senden und das Verwerfen des Puffers beim Abbruch. In-Process-Integrationstests prüfen ungültige Stream-Anfragen vor der Registrierung, `DEADLINE_EXCEEDED` beim verzögerten Einzelaufruf, den Listener-Abbau bei Deadline und Abbruch sowie `UNAVAILABLE` und die neutrale `INTERNAL`-Beschreibung.
 - Der Gradle-Build lief mit 58 erfolgreichen Tests.
+
+## Prüfung von Punkt 6 – Python-Client
+
+- Einzeln aufgerufene Befehle blieben verfügbar. Für mehrere Abfragen verwendet der neue Befehl `shell` einen blockierenden Kanal und bei Bedarf einen asynchronen Kanal. Die generierten Stubs werden dabei je Kanal einmal erstellt. Die Sitzung schließt beim Verlassen beide Kanäle vor dem Schließen des Event-Loops.
+- Der Client zeigt bei Stationsdetails jetzt auch die Koordinaten und Pegelschwellen. Messzeilen enthalten ID, UTC-Zeitstempel, Wasserstand, Abfluss, Niederschlag, Temperatur, Batteriestand, technischen Status und Warnstufe. Bei einer nicht erreichbaren Gegenstelle nennt die Fehlermeldung Serverstart und Zieladresse.
+- Vier Python-Regressionstests laufen jetzt über Gradle. Sie prüfen Kanal-Wiederverwendung und Schließen, die Felder des Historienfilters, das Weiterlaufen der Sitzung nach Strg+C und die Weitergabe eines Abbruchs an den RPC.
+- Am laufenden Java-Server hat eine einzige Shell-Sitzung alle sechs Befehle ausgeführt. Ein erster Live-Stream lieferte Messungen und wurde durch ein ausgelöstes Tastaturinterrupt-Signal abgebrochen. Der nächste Stationsabruf funktionierte. Ein zweites Abo lieferte weitere Messungen und endete bei seiner konfigurierten Deadline. Danach war ein weiterer Einzelaufruf erfolgreich. Der Aufruf einer unbekannten Station zeigte `NOT_FOUND`.
+- Die Browser-Erklärung in der README beschreibt die bestehende REST-Anbindung und verweist auf die offizielle gRPC-Web-Dokumentation.
