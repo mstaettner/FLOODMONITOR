@@ -2,3 +2,8 @@
 build/
 .idea/
 *.iml
+
+# Python client
+.venv/
+__pycache__/
+client/flood_monitor_pb2*.py
