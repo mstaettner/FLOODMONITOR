@@ -101,3 +101,27 @@ REST liefert Ressourcendarstellungen als JSON oder XML. Bei gRPC beschreibt die 
 - Die Auswahl von Live-Messungen nach Stations-ID und Warnstufe liegt jetzt im `SimulationService`. `MeasurementSubscription` kümmert sich um Protobuf-Übertragung, Puffer, Abbruch und Freigabe des Abos. Mapping und Fehlerzuordnung bleiben eigene Komponenten.
 - Der Test `SharedTransportIntegrationTest` startet REST und gRPC im selben Spring-Kontext. Eine per REST angelegte Station wird per generiertem gRPC-Stub gelesen. Beide Schnittstellen liefern für die anschließend im gemeinsamen Repository gespeicherte Messung denselben Pegel, Zeitstempel und Warnzustand.
 - Gradle-Build erfolgreich mit 59 Java- und vier Python-Tests. Die Zuordnung der Klassen zu ihren Verantwortungen steht in der README.
+
+## Prüfung von Punkt 8 – Pflichtfälle der automatisierten Tests
+
+Die gRPC-Integrationstests verwenden generierte Java-Stubs und überwiegend einen In-Process-Server mit zugehörigem Channel. Die Tests setzen feste Historien und Zeitstempel. Der Simulator wird für Streaming-Tests manuell ausgelöst. Die Aktualitätsgrenze der Warnstufe wird in `WarningCalculationTest` mit einer festen Uhr geprüft.
+
+| Nr. | Pflichtfall | Automatisierter Nachweis |
+| --- | --- | --- |
+| 1 | Alle Stationen abrufen | `FloodMonitorGrpcServiceTest.listsAllStationsWithLocation` |
+| 2 | Bekannte Station abrufen | `FloodMonitorMeasurementsTest.retrievesExistingStationAndRejectsUnknownId` |
+| 3 | Unbekannte Station liefert `NOT_FOUND` | `FloodMonitorMeasurementsTest.retrievesExistingStationAndRejectsUnknownId` |
+| 4 | Neueste gespeicherte Messung abrufen | `FloodMonitorMeasurementsTest.mapsLatestMeasurementWithTimestampAndEnums` |
+| 5 | Zeitraum filtern | `FloodMonitorMeasurementsTest.filtersInclusivePeriodWithMeasurementsOnBothSides` |
+| 6 | `from > to` zurückweisen | `FloodMonitorMeasurementsTest.rejectsReversedPeriod` |
+| 7 | Weggelassenes `isActive` von `false` unterscheiden | Die Tests `listsAllStationsWithLocation` und `explicitFalseSelectsOnlyInactiveStations` verwenden dieselbe aktive und inaktive Stationsauswahl. |
+| 8 | `NORMAL`, `WARNING` und `CRITICAL` an den Pegelschwellen | `FloodMonitorMeasurementsTest.returnsTheServerCalculatedLevelAtThresholds` und `WarningCalculationTest` |
+| 9 | Standardlimit anwenden und ungültige Limits ablehnen | `FloodMonitorMeasurementsTest.defaultsToOneHundredMeasurements` und `rejectsLimitsOutsideTheAllowedRange` |
+| 10 | Leere Liste ohne passende Messungen | `FloodMonitorMeasurementsTest.returnsAnEmptyListWhenNoMeasurementMatchesBothFilters` |
+| 11 | Mehrere neue Messungen per Stream empfangen | `FloodMonitorMeasurementsTest.streamsOnlyNewMatchingMeasurementsAndAllowsCancellation` |
+| 12 | Andere Station oder Warnstufe ausschließen | `FloodMonitorMeasurementsTest.streamExcludesOtherStationsAndWrongWarningsWithControlledSamples` |
+| 13 | Abo nach Client-Abbruch entfernen | `GrpcLifecycleTest.cancellationRemovesTheStreamListenerWhileServerStaysAvailable` |
+| 14 | `DEADLINE_EXCEEDED` bei verzögertem Aufruf beobachten | `GrpcLifecycleTest.deadlineOnDelayedUnaryCallIsReportedByGrpc` |
+| 15 | Zeitstempel und Enums beim Mapping erhalten | `FloodMonitorMeasurementsTest.mapsLatestMeasurementWithTimestampAndEnums` mit mehreren Status- und Warnstufenwerten und Nanosekunden |
+
+Der frühere Historientest ersetzte seine Testhistorie beim Anlegen des zweiten Messwerts. Er verwendet jetzt eine gemeinsame feste Historie und prüft beide Zeitgrenzen unabhängig vom Limit. Der Gradle-Build lief mit 72 Java- und vier Python-Tests.
