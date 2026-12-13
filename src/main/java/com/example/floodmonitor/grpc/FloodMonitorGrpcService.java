@@ -102,8 +102,8 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
             String id = requiredText(request.getStationId(), "Station ID");
             WarningLevel warning = request.hasWarningLevel() ? StationMapper.toDomain(request.getWarningLevel()) : null;
             requireStation(id);
-            new MeasurementSubscription((ServerCallStreamObserver<Measurement>) observer, id, warning)
-                    .register(simulation.measurementFeed());
+            new MeasurementSubscription((ServerCallStreamObserver<Measurement>) observer)
+                    .register(simulation, id, warning);
         } catch (RuntimeException error) {
             observer.onError(GrpcErrors.toStatus(error));
         }

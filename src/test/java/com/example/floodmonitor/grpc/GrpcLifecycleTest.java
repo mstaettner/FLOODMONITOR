@@ -6,7 +6,6 @@ import com.example.floodmonitor.grpc.v1.ListStationsResponse;
 import com.example.floodmonitor.grpc.v1.Measurement;
 import com.example.floodmonitor.grpc.v1.SubscribeMeasurementsRequest;
 import com.example.floodmonitor.model.Station;
-import com.example.floodmonitor.service.MeasurementFeed;
 import com.example.floodmonitor.service.SimulationService;
 import io.grpc.BindableService;
 import io.grpc.Context;
@@ -29,6 +28,8 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -82,13 +83,11 @@ class GrpcLifecycleTest {
     @Test
     void invalidSubscriptionEndsBeforeRegisteringAListener() throws Exception {
         var simulation = mock(SimulationService.class);
-        var feed = mock(MeasurementFeed.class);
-        when(simulation.measurementFeed()).thenReturn(feed);
         start(new FloodMonitorGrpcService(simulation));
 
         var response = stream(SubscribeMeasurementsRequest.getDefaultInstance(), 5);
         assertThat(response.status.get(5, TimeUnit.SECONDS)).isEqualTo(Status.Code.INVALID_ARGUMENT);
-        verifyNoInteractions(feed);
+        verifyNoInteractions(simulation);
     }
 
     @Test
@@ -116,12 +115,10 @@ class GrpcLifecycleTest {
 
     private void assertStreamCleanup(boolean letDeadlineExpire, Status.Code expectedStatus) throws Exception {
         var simulation = mock(SimulationService.class);
-        var feed = mock(MeasurementFeed.class);
         var registered = new CountDownLatch(1);
         var removed = new CountDownLatch(1);
         when(simulation.getStationById("1")).thenReturn(Optional.of(new Station()));
-        when(simulation.measurementFeed()).thenReturn(feed);
-        when(feed.subscribe(any())).thenAnswer(invocation -> {
+        when(simulation.subscribeMeasurements(eq("1"), isNull(), any())).thenAnswer(invocation -> {
             registered.countDown();
             return (Runnable) removed::countDown;
         });

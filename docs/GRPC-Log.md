@@ -94,3 +94,10 @@ REST liefert Ressourcendarstellungen als JSON oder XML. Bei gRPC beschreibt die 
 - Vier Python-Regressionstests laufen jetzt über Gradle. Sie prüfen Kanal-Wiederverwendung und Schließen, die Felder des Historienfilters, das Weiterlaufen der Sitzung nach Strg+C und die Weitergabe eines Abbruchs an den RPC.
 - Am laufenden Java-Server hat eine einzige Shell-Sitzung alle sechs Befehle ausgeführt. Ein erster Live-Stream lieferte Messungen und wurde durch ein ausgelöstes Tastaturinterrupt-Signal abgebrochen. Der nächste Stationsabruf funktionierte. Ein zweites Abo lieferte weitere Messungen und endete bei seiner konfigurierten Deadline. Danach war ein weiterer Einzelaufruf erfolgreich. Der Aufruf einer unbekannten Station zeigte `NOT_FOUND`.
 - Die Browser-Erklärung in der README beschreibt die bestehende REST-Anbindung und verweist auf die offizielle gRPC-Web-Dokumentation.
+
+## Prüfung von Punkt 7 – Architektur
+
+- Messhistorien wurden bisher direkt im Service aus den Stationsobjekten gelesen und erweitert. Lesen und Speichern der Messungen laufen jetzt über das gemeinsame `StationRepository`. Der bestehende Datenbestand bleibt die einzige Quelle für beide Schnittstellen.
+- Die Auswahl von Live-Messungen nach Stations-ID und Warnstufe liegt jetzt im `SimulationService`. `MeasurementSubscription` kümmert sich um Protobuf-Übertragung, Puffer, Abbruch und Freigabe des Abos. Mapping und Fehlerzuordnung bleiben eigene Komponenten.
+- Der Test `SharedTransportIntegrationTest` startet REST und gRPC im selben Spring-Kontext. Eine per REST angelegte Station wird per generiertem gRPC-Stub gelesen. Beide Schnittstellen liefern für die anschließend im gemeinsamen Repository gespeicherte Messung denselben Pegel, Zeitstempel und Warnzustand.
+- Gradle-Build erfolgreich mit 59 Java- und vier Python-Tests. Die Zuordnung der Klassen zu ihren Verantwortungen steht in der README.

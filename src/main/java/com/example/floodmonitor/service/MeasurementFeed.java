@@ -13,7 +13,7 @@ public final class MeasurementFeed {
 
     private final List<Consumer<Update>> listeners = new CopyOnWriteArrayList<>();
 
-    public Runnable subscribe(Consumer<Update> listener) {
+    Runnable subscribe(Consumer<Update> listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
     }

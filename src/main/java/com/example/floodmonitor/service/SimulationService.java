@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Service
@@ -62,7 +63,7 @@ public class SimulationService {
 
         // Ersten Initial-Messwert erzeugen
         for (Station s : stationRepository.findAll()) {
-            generateNextMeasurement(s, s.getMeasurements(), null);
+            generateNextMeasurement(s, null);
         }
     }
 
@@ -76,18 +77,18 @@ public class SimulationService {
                 continue;
             }
 
-            List<Measurement> history = station.getMeasurements();
+            List<Measurement> history = stationRepository.findMeasurements(station);
             int size = history.size();
             Measurement previous = size == 0 ? null : history.get(size - 1);
             if (previous != null && previous.getStatus() != StationStatus.ONLINE) {
                 continue;
             }
 
-            generateNextMeasurement(station, history, previous);
+            generateNextMeasurement(station, previous);
         }
     }
 
-    private void generateNextMeasurement(Station station, List<Measurement> history, Measurement prev) {
+    private void generateNextMeasurement(Station station, Measurement prev) {
         var publish = measurementFeed.recipients();
 
         double lastLevel = (prev != null) ? prev.getWaterLevel() : station.getNormalWaterLevel();
@@ -124,7 +125,7 @@ public class SimulationService {
                 warningLevel
         );
 
-        history.add(newMeasurement);
+        stationRepository.addMeasurement(station, newMeasurement);
         publish.accept(new MeasurementFeed.Update(station.getId(), newMeasurement));
     }
 
@@ -169,7 +170,7 @@ public class SimulationService {
         return stationRepository.findAll().stream()
                 .filter(station -> river == null || river.isBlank() || station.getRiver().equalsIgnoreCase(river))
                 .filter(station -> active == null || station.isActive() == active)
-                .filter(station -> warningLevel == null || currentWarningLevel(station, latestMeasurement(station).orElse(null), now) == warningLevel)
+                .filter(station -> warningLevel == null || currentWarningLevel(station, stationRepository.findLatestMeasurement(station).orElse(null), now) == warningLevel)
                 .collect(Collectors.toList());
     }
 
@@ -181,7 +182,7 @@ public class SimulationService {
                                              Integer limit, WarningLevel warningLevel) {
         Station station = getStationById(id)
                 .orElseThrow(() -> new com.example.floodmonitor.exception.StationNotFoundException("Station " + id + " wurde nicht gefunden"));
-        return List.copyOf(station.getMeasurements()).stream()
+        return stationRepository.findMeasurements(station).stream()
                 .filter(measurement -> measurement.getTimestamp() != null)
                 .filter(measurement -> from == null || !measurement.getTimestamp().isBefore(from))
                 .filter(measurement -> to == null || !measurement.getTimestamp().isAfter(to))
@@ -194,13 +195,13 @@ public class SimulationService {
     public Optional<Measurement> getLatestMeasurement(String id) {
         Station station = getStationById(id)
                 .orElseThrow(() -> new com.example.floodmonitor.exception.StationNotFoundException("Station " + id + " wurde nicht gefunden"));
-        return latestMeasurement(station);
+        return stationRepository.findLatestMeasurement(station);
     }
 
     public MeasurementStatistics getStatistics(String id) {
         Station station = getStationById(id)
                 .orElseThrow(() -> new com.example.floodmonitor.exception.StationNotFoundException("Station " + id + " wurde nicht gefunden"));
-        List<Measurement> measurements = station.getMeasurements();
+        List<Measurement> measurements = stationRepository.findMeasurements(station);
         if (measurements.isEmpty()) {
             throw new com.example.floodmonitor.exception.StationNotFoundException("Für Station " + id + " existieren noch keine Messungen");
         }
@@ -220,7 +221,7 @@ public class SimulationService {
                 .filter(station -> river == null || river.isBlank()
                         || (station.getRiver() != null && station.getRiver().equalsIgnoreCase(river)))
                 .map(station -> {
-                    Measurement current = latestMeasurement(station).orElse(null);
+                    Measurement current = stationRepository.findLatestMeasurement(station).orElse(null);
                     WarningLevel level = currentWarningLevel(station, current, now);
                     return new StationAlert(station.getId(), station.getName(), station.getRiver(), current, level);
                 })
@@ -245,17 +246,18 @@ public class SimulationService {
         return measurement.getWarningLevel();
     }
 
-    public MeasurementFeed measurementFeed() {
-        return measurementFeed;
-    }
-
-    private Optional<Measurement> latestMeasurement(Station station) {
-        return List.copyOf(station.getMeasurements()).stream().max(Comparator.comparing(Measurement::getTimestamp,
-                Comparator.nullsFirst(Comparator.naturalOrder())));
+    public Runnable subscribeMeasurements(String stationId, WarningLevel warningLevel,
+                                          Consumer<MeasurementFeed.Update> listener) {
+        return measurementFeed.subscribe(update -> {
+            if (stationId.equals(update.stationId())
+                    && (warningLevel == null || warningLevel == update.measurement().getWarningLevel())) {
+                listener.accept(update);
+            }
+        });
     }
 
     public Station addStation(Station station) {
-        List<Measurement> ordered = station.getMeasurements().stream()
+        List<Measurement> ordered = stationRepository.findMeasurements(station).stream()
                 .sorted(Comparator.comparing(Measurement::getTimestamp,
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();

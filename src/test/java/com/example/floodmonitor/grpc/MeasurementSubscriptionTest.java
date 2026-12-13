@@ -4,6 +4,7 @@ import com.example.floodmonitor.grpc.v1.Measurement;
 import com.example.floodmonitor.model.StationStatus;
 import com.example.floodmonitor.model.WarningLevel;
 import com.example.floodmonitor.service.MeasurementFeed;
+import com.example.floodmonitor.service.SimulationService;
 import io.grpc.Status;
 import io.grpc.stub.ServerCallStreamObserver;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,8 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -28,7 +31,7 @@ import static org.mockito.Mockito.when;
 class MeasurementSubscriptionTest {
 
     @Mock private ServerCallStreamObserver<Measurement> observer;
-    @Mock private MeasurementFeed feed;
+    @Mock private SimulationService simulation;
     @Mock private Runnable unsubscribe;
 
     @Captor private ArgumentCaptor<Consumer<MeasurementFeed.Update>> listener;
@@ -37,9 +40,9 @@ class MeasurementSubscriptionTest {
 
     @BeforeEach
     void registerSubscription() {
-        when(feed.subscribe(any())).thenReturn(unsubscribe);
-        new MeasurementSubscription(observer, "1", null).register(feed);
-        verify(feed).subscribe(listener.capture());
+        when(simulation.subscribeMeasurements(eq("1"), isNull(), any())).thenReturn(unsubscribe);
+        new MeasurementSubscription(observer).register(simulation, "1", null);
+        verify(simulation).subscribeMeasurements(eq("1"), isNull(), listener.capture());
         verify(observer).setOnReadyHandler(readiness.capture());
         verify(observer).setOnCancelHandler(cancellation.capture());
     }

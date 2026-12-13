@@ -4,6 +4,21 @@
 
 Der gRPC-Server verwendet die vorhandenen Stationen, den Simulator und die Warnberechnung. REST bleibt parallel verfügbar. Der Python-Client ruft den gRPC-Server direkt über HTTP/2 auf.
 
+### Architektur
+
+| Verantwortung | Code im Projekt |
+| --- | --- |
+| Domänenmodell | `model` enthält `Station`, `Location`, `Measurement`, `StationStatus`, `WarningLevel` und weitere fachliche Datentypen. |
+| Speicherung | `StationRepository` verwaltet die Stationen und den Zugriff auf deren Messhistorien im Arbeitsspeicher. |
+| Fachlogik | `SimulationService` erzeugt Messungen, berechnet Warnstufen, filtert Abfragen und wählt passende Live-Messungen für Abos aus. `MeasurementFeed` verteilt neue Messungen. |
+| gRPC-Vertrag | `src/main/proto/flood_monitor.proto` definiert RPCs und Nachrichten. Gradle erzeugt daraus Java- und Python-Code. |
+| Mapping | `StationMapper` und `MeasurementMapper` übersetzen zwischen Fachobjekten und Protobuf, einschließlich Enums und UTC-Zeitstempeln. |
+| gRPC-Implementierung | `FloodMonitorGrpcService` validiert Anfragen und ruft die Fachlogik auf. `MeasurementSubscription` verwaltet den Stream, seinen Puffer und die Aufräumlogik. |
+| Fehlerbehandlung | `GrpcErrors` bildet Ausnahmen auf gRPC-Statuscodes ab. Der REST-Controller verwendet den HTTP-Fehlerhandler. |
+| Client | `client/flood_monitor.py` verarbeitet Befehle, benutzt die generierten Stubs und zeigt Ergebnisse an. |
+
+Der REST-Controller und der gRPC-Dienst verwenden dieselbe Spring-Instanz des `SimulationService` und dasselbe `StationRepository`. Eine per REST angelegte Station ist deshalb sofort über gRPC sichtbar. Beide Schnittstellen lesen dieselben Messwerte und verwenden dieselbe Warnberechnung. Beispielsweise liefert das REST-Warnungs-Endpoint auch aktuelle Zustände wie `NORMAL` oder `UNKNOWN`, während `ListAlerts` im gRPC-Vertrag aktuelle Warnungen mit `WARNING` oder `CRITICAL` liefert.
+
 ### Bauen und starten
 
 Voraussetzungen sind JDK 17 oder 21 und Python ab 3.11. Gradle erzeugt die Java- und Python-Stubs aus `src/main/proto/flood_monitor.proto` und richtet die Python-Umgebung unter `build/` automatisch ein. Mit `-PpythonExecutable=PFAD` kannst du den verwendeten Python-Interpreter wählen.
