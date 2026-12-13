@@ -125,3 +125,15 @@ Die gRPC-Integrationstests verwenden generierte Java-Stubs und überwiegend eine
 | 15 | Zeitstempel und Enums beim Mapping erhalten | `FloodMonitorMeasurementsTest.mapsLatestMeasurementWithTimestampAndEnums` mit mehreren Status- und Warnstufenwerten und Nanosekunden |
 
 Der frühere Historientest ersetzte seine Testhistorie beim Anlegen des zweiten Messwerts. Er verwendet jetzt eine gemeinsame feste Historie und prüft beide Zeitgrenzen unabhängig vom Limit. Der Gradle-Build lief mit 72 Java- und vier Python-Tests.
+
+## Abgabecheck
+
+Ein frischer Checkout von `95c08bb` hat mit JDK 21 und Python 3.14 `gradlew.bat clean build` erfolgreich ausgeführt. Gradle hat die Java- und Python-Stubs neu erzeugt. Alle 72 Java- und vier Python-Tests waren erfolgreich. Die Zuordnung zu den 15 Pflicht-Tests steht oben.
+
+Der Kompatibilitätstest erzeugte einen Python-Stub ausschließlich aus `flood_monitor.proto` des alten Commits `5358a22`. Dieser Stub kannte nur `ListStations`. Gegen den aktuellen Java-Server erhielt er alle drei Stationen und bei `river=Donau` die beiden erwarteten Stationen. Der aktuelle Descriptor listete fünf Unary-RPCs und den Server-Stream. [Reproduktion und Konsolenausgabe](GRPC-API.md#rückwärtskompatibilität)
+
+Die [API-Referenz](GRPC-API.md) dokumentiert Filter, Datentypen, Statuscodes und Inspektionsbefehle. Das [Cheatsheet](GRPC-Cheatsheet.md) beantwortet alle 13 Fragen mit Quellen und enthält einen Ablauf für das Abgabegespräch. Die [Promptdokumentation](GRPC-Prompts.md) ordnet die Eingaben den Umsetzungsschritten zu.
+
+### Reflexion
+
+Am meisten Nacharbeit verursachten die unterschiedlichen Anforderungen von gespeicherten und aktuellen Warnstufen, die Unterscheidung zwischen weggelassenem `is_active` und explizitem `false` sowie der Stream-Abschluss bei Abbruch und Rückstau. Eine feste Testuhr, getrennte Tests für Filtergrenzen und kontrollierte Stream-Tests machen die jeweiligen Zustände reproduzierbar. Die Prüfung mit einem alten Stub kontrolliert die Kompatibilität auf der Verbindungsebene.
