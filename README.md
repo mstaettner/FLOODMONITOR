@@ -125,3 +125,5 @@ Der vorhandene Webclient läuft weiterhin über die REST-Schnittstelle unter `ht
 ## REST-Vorübung
 
 Der vorherige REST-Client erreicht dieselben Stationsdaten unter `http://localhost:8080/api/v1/stations`. Die Übung mit JSON und XML ist in der [REST-Dokumentation](docs/Dokumentation.md) beschrieben. Der [Vergleich von REST und gRPC](docs/GRPC-Cheatsheet.md#13-ist-grpc-immer-schneller-oder-geeigneter-als-rest) ordnet beide Schnittstellen für die Nutzung im FloodMonitor ein.
+
+Beim Anlegen einer Station per REST sind Name, Fluss und Standort erforderlich. Unvollständige Datensätze erhalten HTTP 400, damit der gemeinsame Datenbestand über beide Schnittstellen lesbar bleibt.

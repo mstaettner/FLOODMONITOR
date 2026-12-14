@@ -1,5 +1,6 @@
 package com.example.floodmonitor.service;
 
+import com.example.floodmonitor.model.Location;
 import com.example.floodmonitor.model.Measurement;
 import com.example.floodmonitor.model.Station;
 import com.example.floodmonitor.model.StationStatus;
@@ -67,8 +68,7 @@ class SimulationServiceTest {
 
     @Test
     void concurrentRegistrationsGetDistinctIdsAndSkipOccupiedCandidate() throws Exception {
-        Station reserved = new Station();
-        reserved.setId("5");
+        Station reserved = registration("5");
         simulation.addStation(reserved);
         var executor = Executors.newFixedThreadPool(4);
         var start = new CountDownLatch(1);
@@ -78,7 +78,7 @@ class SimulationServiceTest {
                 if (!start.await(5, TimeUnit.SECONDS)) {
                     throw new IllegalStateException("Start signal missing");
                 }
-                return simulation.addStation(new Station()).getId();
+                return simulation.addStation(registration(null)).getId();
             });
         }
         try {
@@ -93,10 +93,13 @@ class SimulationServiceTest {
             executor.shutdownNow();
         }
 
-        Station duplicate = new Station();
-        duplicate.setId("5");
+        Station duplicate = registration("5");
         assertThatThrownBy(() -> simulation.addStation(duplicate)).isInstanceOf(IllegalArgumentException.class);
         assertThat(repository.findById("5")).containsSame(reserved);
+    }
+
+    private static Station registration(String id) {
+        return new Station(id, "Registration test", "Donau", new Location(0, 0), 100, 200, 300, true);
     }
 
     private Station station(String id) {

@@ -18,5 +18,6 @@ Die folgenden Eingaben stammen aus dem Codex-Gespräch zur Übung GK7.2. Kurze P
 | Punkt 7 | Der Aufgabenblock zur Trennung von Modell, Repository, Service, Vertrag, Mapping, gRPC, Fehlerbehandlung und Client. |
 | Punkt 8 | Der Aufgabenblock mit den 15 Pflicht-Tests und der Anforderung, über generierte Stubs zu testen. |
 | Abgabecheck | Die eingefügten Abschnitte „Assessment“, „Submission“ und „Acceptance criteria“ mit der Frage „Ist das alles erfüllt?“ |
+| Erneuter Abgabecheck | „Ist alles erledigt? Abgesehen von den Fragestellungen, ist alles erledigt?“ und später „Prüfe ob die Aufgabe komplett richtig umgesetzt ist“, jeweils mit der vollständigen Aufgabenstellung. |
 
 Die zugehörigen Implementierungsschritte, Prüfungen und Korrekturen stehen im [gRPC-Log](GRPC-Log.md). Die [REST-Promptdokumentation](Prompts.md) gehört zur Vorübung.

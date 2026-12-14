@@ -168,7 +168,7 @@ public class SimulationService {
     public List<Station> getStations(String river, Boolean active, WarningLevel warningLevel) {
         LocalDateTime now = nowUtc();
         return stationRepository.findAll().stream()
-                .filter(station -> river == null || river.isBlank() || station.getRiver().equalsIgnoreCase(river))
+                .filter(station -> river == null || river.isBlank() || river.equalsIgnoreCase(station.getRiver()))
                 .filter(station -> active == null || station.isActive() == active)
                 .filter(station -> warningLevel == null || currentWarningLevel(station, stationRepository.findLatestMeasurement(station).orElse(null), now) == warningLevel)
                 .collect(Collectors.toList());
@@ -219,7 +219,7 @@ public class SimulationService {
         LocalDateTime now = nowUtc();
         return stationRepository.findAll().stream()
                 .filter(station -> river == null || river.isBlank()
-                        || (station.getRiver() != null && station.getRiver().equalsIgnoreCase(river)))
+                        || river.equalsIgnoreCase(station.getRiver()))
                 .map(station -> {
                     Measurement current = stationRepository.findLatestMeasurement(station).orElse(null);
                     WarningLevel level = currentWarningLevel(station, current, now);
@@ -257,6 +257,11 @@ public class SimulationService {
     }
 
     public Station addStation(Station station) {
+        if (station.getName() == null || station.getName().isBlank()
+                || station.getRiver() == null || station.getRiver().isBlank()
+                || station.getLocation() == null) {
+            throw new IllegalArgumentException("Name, Fluss und Standort der Station sind erforderlich.");
+        }
         List<Measurement> ordered = stationRepository.findMeasurements(station).stream()
                 .sorted(Comparator.comparing(Measurement::getTimestamp,
                         Comparator.nullsLast(Comparator.naturalOrder())))

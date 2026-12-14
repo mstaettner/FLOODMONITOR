@@ -4,6 +4,7 @@ import com.example.floodmonitor.grpc.v1.FloodMonitorServiceGrpc;
 import com.example.floodmonitor.grpc.v1.GetLatestMeasurementRequest;
 import com.example.floodmonitor.grpc.v1.GetStationRequest;
 import com.example.floodmonitor.grpc.v1.ListAlertsRequest;
+import com.example.floodmonitor.grpc.v1.ListStationsRequest;
 import com.example.floodmonitor.model.Location;
 import com.example.floodmonitor.model.Measurement;
 import com.example.floodmonitor.model.Station;
@@ -34,6 +35,27 @@ class SharedTransportIntegrationTest {
     @Autowired private Server grpcServer;
     @Autowired private StationRepository repository;
     @Autowired private SimulationService simulation;
+
+    @Test
+    void incompleteRestStationCannotBreakTheGrpcStationList() throws InterruptedException {
+        var incomplete = new Station("incomplete", null, null, null, 100, 200, 300, true);
+        var rejected = rest.postForEntity("/api/v1/stations", incomplete, String.class);
+
+        assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(repository.findById("incomplete")).isEmpty();
+
+        var channel = ManagedChannelBuilder.forAddress("127.0.0.1", grpcServer.getPort()).usePlaintext().build();
+        try {
+            var stub = FloodMonitorServiceGrpc.newBlockingStub(channel).withDeadlineAfter(5, TimeUnit.SECONDS);
+            assertThat(stub.listStations(ListStationsRequest.getDefaultInstance()).getStationsList())
+                    .extracting(com.example.floodmonitor.grpc.v1.Station::getId).contains("1", "2", "3");
+            var request = ListStationsRequest.newBuilder().setRiver("Donau").build();
+            assertThat(stub.listStations(request).getStationsList())
+                    .extracting(com.example.floodmonitor.grpc.v1.Station::getId).containsExactly("1", "2");
+        } finally {
+            channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
 
     @Test
     void restCreatedStationAndStoredWarningAreVisibleThroughBothTransports() throws InterruptedException {

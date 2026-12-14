@@ -137,3 +137,9 @@ Die [API-Referenz](GRPC-API.md) dokumentiert Filter, Datentypen, Statuscodes und
 ### Reflexion
 
 Am meisten Nacharbeit verursachten die unterschiedlichen Anforderungen von gespeicherten und aktuellen Warnstufen, die Unterscheidung zwischen weggelassenem `is_active` und explizitem `false` sowie der Stream-Abschluss bei Abbruch und Rückstau. Eine feste Testuhr, getrennte Tests für Filtergrenzen und kontrollierte Stream-Tests machen die jeweiligen Zustände reproduzierbar. Die Prüfung mit einem alten Stub kontrolliert die Kompatibilität auf der Verbindungsebene.
+
+## Erneute Prüfung der vollständigen Aufgabe
+
+Der frische Checkout von `f16d789` hat Java- und Python-Stubs neu erzeugt und die bisherigen 72 Java- und vier Python-Tests bestanden. Bei der zusätzlichen Prüfung der gemeinsamen REST/gRPC-Datenbasis wurde ein Grenzfall sichtbar. REST akzeptierte eine Station ohne Name, Fluss und Standort mit HTTP 201. Solche fehlenden Textfelder können das Protobuf-Mapping bei einer Stationsabfrage abbrechen.
+
+Der gemeinsame Service weist unvollständige Stationsdaten jetzt vor dem Speichern zurück. Der ergänzte Integrationstest beobachtete vor der Korrektur HTTP 201. Nach der Korrektur prüft er HTTP 400, die Abwesenheit des Datensatzes im Repository sowie erfolgreiche gRPC-Listenaufrufe mit und ohne Flussfilter. Der vollständige Gradle-Build lief danach mit 73 Java- und vier Python-Tests.
